@@ -1,0 +1,6 @@
+{
+  "name": "TaskFlow",
+  "description": "A calm, focused daily task management and personal productivity workspace powered by Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
