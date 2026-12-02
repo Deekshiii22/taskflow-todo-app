@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CalendarDays, CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
 import { EmptyState } from '../components/common/EmptyState';
 import { TaskSkeleton } from '../components/common/TaskSkeleton';
 import { useWorkspace } from '../components/layout/AppLayout';
@@ -15,17 +15,17 @@ export function Completed() {
     handleToggleTask,
     requestDeleteTask,
   } = useWorkspace();
-
+  const [recentOnly, setRecentOnly] = useState(false);
   const queryLower = searchQuery.trim().toLowerCase();
 
   const sortedCompleted = useMemo(() => {
     const filtered = !queryLower
       ? completedTasks
       : completedTasks.filter(
-          (t) =>
-            t.title.toLowerCase().includes(queryLower) ||
-            t.description.toLowerCase().includes(queryLower)
-        );
+        (t) =>
+          t.title.toLowerCase().includes(queryLower) ||
+          t.description.toLowerCase().includes(queryLower)
+      );
     return [...filtered].sort((a, b) => {
       const aTime = a.completedAt?.getTime() ?? a.updatedAt.getTime();
       const bTime = b.completedAt?.getTime() ?? b.updatedAt.getTime();
@@ -33,28 +33,59 @@ export function Completed() {
     });
   }, [completedTasks, queryLower]);
 
+  const visibleCompleted = useMemo(() => {
+    if (!recentOnly) return sortedCompleted;
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return sortedCompleted.filter(
+      (task) => (task.completedAt?.getTime() ?? task.updatedAt.getTime()) >= cutoff
+    );
+  }, [recentOnly, sortedCompleted]);
+
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[var(--text-secondary)]">
           Review finished work, restore tasks back to active, or remove them permanently.
         </p>
-        <span className="font-mono-tabular text-xs text-[var(--text-muted)]">
-          {sortedCompleted.length} completed
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="font-mono-tabular text-xs text-[var(--text-muted)]">
+            {visibleCompleted.length}{recentOnly ? ' of ' + sortedCompleted.length : ''} completed
+          </span>
+          <div className="inline-flex rounded-md border border-[var(--border-subtle)] p-0.5" aria-label="Completion date filter">
+            <button
+              type="button"
+              aria-pressed={!recentOnly}
+              onClick={() => setRecentOnly(false)}
+              className={'rounded px-2.5 py-1.5 text-xs font-medium transition-colors ' + (!recentOnly ? 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]')}
+            >
+              All time
+            </button>
+            <button
+              type="button"
+              aria-pressed={recentOnly}
+              onClick={() => setRecentOnly(true)}
+              className={'inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ' + (recentOnly ? 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]')}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              Last 7 days
+            </button>
+          </div>
+        </div>
       </div>
 
       {tasksLoading ? (
         <TaskSkeleton count={5} />
-      ) : sortedCompleted.length === 0 ? (
+      ) : visibleCompleted.length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
-          title="No completed tasks"
-          description="Tasks you mark as complete will appear here with their completion date."
+          title={recentOnly && sortedCompleted.length > 0 ? 'Nothing completed this week' : 'No completed tasks'}
+          description={recentOnly && sortedCompleted.length > 0
+            ? 'Switch to All time to review older completed tasks.'
+            : 'Tasks you mark as complete will appear here with their completion date.'}
         />
       ) : (
         <div className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
-          {sortedCompleted.map((task) => {
+          {visibleCompleted.map((task) => {
             const project = task.projectId ? projectMap.get(task.projectId) : undefined;
             return (
               <div
@@ -84,10 +115,7 @@ export function Completed() {
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-                          <span
-                            className="h-2 w-2 rounded-[2px]"
-                            style={{ backgroundColor: project.color }}
-                          />
+                          <span className="h-2 w-2 rounded-[2px]" style={{ backgroundColor: project.color }} />
                           <span>{project.name}</span>
                         </span>
                       </>
@@ -110,7 +138,7 @@ export function Completed() {
                   <button
                     type="button"
                     onClick={() => requestDeleteTask(task)}
-                    aria-label={`Delete "${task.title}" permanently`}
+                    aria-label={'Delete "' + task.title + '" permanently'}
                     title="Delete permanently"
                     className="inline-flex items-center justify-center p-1.5 rounded-md border border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--danger)]/40 hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] transition-colors"
                   >
